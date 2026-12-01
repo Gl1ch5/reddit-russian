@@ -23,6 +23,7 @@ class OfflineActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_offline)
+        applySystemBarInsets(findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0))
 
         db = CacheDb(this)
         recyclerView = findViewById(R.id.recyclerView)

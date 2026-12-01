@@ -1,6 +1,7 @@
 package ru.reddit.russian
 
 import android.annotation.SuppressLint
+import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -8,7 +9,10 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
+import android.os.Message
 import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -44,6 +48,21 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnOffline: TextView
 
     private var jsScript: String = ""
+    private var authDialog: Dialog? = null
+
+    private val chromeUserAgent =
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+
+    private val inAppAuthHosts = listOf(
+        "reddit.com",
+        "redd.it",
+        "redditmedia.com",
+        "redditstatic.com",
+        "accounts.google.com",
+        "apis.google.com",
+        "accounts.youtube.com",
+        "appleid.apple.com"
+    )
 
     private val blockedHosts = setOf(
         "alb.reddit.com",
@@ -66,6 +85,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        applySystemBarInsets(findViewById<ViewGroup>(android.R.id.content).getChildAt(0))
 
         prefs = Prefs(this)
         db = CacheDb(this)
@@ -130,6 +150,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        authDialog?.dismiss()
         bridge.shutdown()
         webView.destroy()
         super.onDestroy()
@@ -177,6 +198,10 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
+        val cm = CookieManager.getInstance()
+        cm.setAcceptCookie(true)
+        cm.setAcceptThirdPartyCookies(webView, true)
+
         val s = webView.settings
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
@@ -187,6 +212,9 @@ class MainActivity : AppCompatActivity() {
         s.builtInZoomControls = true
         s.displayZoomControls = false
         s.mediaPlaybackRequiresUserGesture = true
+        s.userAgentString = chromeUserAgent
+        s.setSupportMultipleWindows(true)
+        s.javaScriptCanOpenWindowsAutomatically = true
 
         webView.addJavascriptInterface(bridge, "RedditBridge")
 
@@ -199,13 +227,69 @@ class MainActivity : AppCompatActivity() {
                     progressBar.visibility = View.GONE
                 }
             }
+
+            override fun onCreateWindow(
+                view: WebView?,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: Message?
+            ): Boolean {
+                val popupWebView = WebView(this@MainActivity).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.userAgentString = chromeUserAgent
+                    settings.setSupportMultipleWindows(true)
+                    settings.javaScriptCanOpenWindowsAutomatically = true
+                    cm.setAcceptThirdPartyCookies(this, true)
+                    applySystemBarInsets(this)
+                }
+
+                val dialog = Dialog(this@MainActivity, android.R.style.Theme_DeviceDefault_NoActionBar).apply {
+                    setContentView(popupWebView)
+                    setOnDismissListener {
+                        popupWebView.destroy()
+                        authDialog = null
+                    }
+                }
+                authDialog?.dismiss()
+                authDialog = dialog
+
+                popupWebView.webChromeClient = object : WebChromeClient() {
+                    override fun onCloseWindow(window: WebView?) {
+                        dialog.dismiss()
+                        cm.flush()
+                    }
+                }
+
+                popupWebView.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
+                        return false
+                    }
+
+                    override fun onPageFinished(v: WebView?, url: String?) {
+                        super.onPageFinished(v, url)
+                        cm.flush()
+                    }
+                }
+
+                val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+                transport.webView = popupWebView
+                resultMsg.sendToTarget()
+                dialog.show()
+                return true
+            }
+
+            override fun onCloseWindow(window: WebView?) {
+                authDialog?.dismiss()
+                authDialog = null
+            }
         }
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val uri = request?.url ?: return false
                 val host = uri.host?.lowercase() ?: return false
-                if (host.endsWith("reddit.com") || host.endsWith("redd.it") || host.endsWith("redditmedia.com")) {
+                if (inAppAuthHosts.any { host == it || host.endsWith(".$it") }) {
                     return false
                 }
                 // External links open in system browser
@@ -241,11 +325,15 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 swipeRefresh.isRefreshing = false
+                CookieManager.getInstance().flush()
                 if (!url.isNullOrBlank() && url.startsWith("http")) {
                     prefs.lastUrl = url
                 }
                 updateSubredditLabel(url)
-                injectTranslator()
+                val lower = url?.lowercase() ?: ""
+                if (!lower.contains("accounts.google.com") && !lower.contains("/login") && !lower.contains("/register")) {
+                    injectTranslator()
+                }
             }
 
             override fun onReceivedError(

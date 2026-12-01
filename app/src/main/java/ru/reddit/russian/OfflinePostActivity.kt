@@ -18,6 +18,7 @@ class OfflinePostActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_offline_post)
+        applySystemBarInsets(findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0))
 
         val postId = intent.getStringExtra("post_id") ?: ""
         val db = CacheDb(this)

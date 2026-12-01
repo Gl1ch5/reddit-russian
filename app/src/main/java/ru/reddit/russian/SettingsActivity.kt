@@ -47,6 +47,7 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+        applySystemBarInsets(findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0))
 
         prefs = Prefs(this)
         db = CacheDb(this)
