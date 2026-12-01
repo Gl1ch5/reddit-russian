@@ -32,6 +32,88 @@
                 height: 0 !important;
                 overflow: hidden !important;
             }
+            .rr-post-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                margin-left: auto;
+                padding: 3px 10px;
+                border-radius: 9999px;
+                border: 1px solid rgba(128, 128, 128, 0.28);
+                background: rgba(128, 128, 128, 0.14);
+                color: inherit;
+                font-family: inherit;
+                font-size: 12px;
+                font-weight: 600;
+                line-height: 16px;
+                cursor: pointer;
+                white-space: nowrap;
+                z-index: 2;
+            }
+            .rr-post-btn:active {
+                opacity: 0.75;
+            }
+            .rr-post-btn.rr-showing-orig {
+                border-color: #FF4500;
+                color: #FF4500;
+                background: rgba(255, 69, 0, 0.10);
+            }
+            .rr-menu-item {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 10px 16px;
+                color: inherit;
+                font-family: inherit;
+                font-size: 14px;
+                font-weight: 500;
+                cursor: pointer;
+                border-radius: 8px;
+                text-decoration: none;
+            }
+            .rr-menu-item:active {
+                background: rgba(128, 128, 128, 0.16);
+            }
+            .rr-settings-card {
+                margin: 12px 16px;
+                padding: 14px 16px;
+                border-radius: 12px;
+                border: 1px solid rgba(128, 128, 128, 0.24);
+                background: rgba(128, 128, 128, 0.08);
+                font-family: inherit;
+                color: inherit;
+            }
+            .rr-settings-title {
+                font-size: 15px;
+                font-weight: 700;
+                margin-bottom: 4px;
+                color: #FF4500;
+            }
+            .rr-settings-sub {
+                font-size: 12px;
+                opacity: 0.75;
+                margin-bottom: 12px;
+            }
+            .rr-settings-actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .rr-settings-btn {
+                padding: 8px 14px;
+                border-radius: 9999px;
+                border: 1px solid rgba(128, 128, 128, 0.28);
+                background: rgba(128, 128, 128, 0.16);
+                color: inherit;
+                font-size: 13px;
+                font-weight: 600;
+                cursor: pointer;
+            }
+            .rr-settings-btn-primary {
+                background: #FF4500;
+                border-color: #FF4500;
+                color: #FFFFFF;
+            }
         `;
         (document.head || document.documentElement).appendChild(style);
     }
@@ -51,6 +133,204 @@
         const nodes = document.querySelectorAll(adSelectors.join(','));
         for (let i = 0; i < nodes.length; i++) {
             nodes[i].remove();
+        }
+    }
+
+    function togglePostOriginal(postEl, btn) {
+        const showOrig = postEl.dataset.rrShowOrig !== '1';
+        postEl.dataset.rrShowOrig = showOrig ? '1' : '0';
+
+        // Toggle translated nodes inside this post
+        const targets = postEl.querySelectorAll('[data-rr-orig]');
+        for (let i = 0; i < targets.length; i++) {
+            const el = targets[i];
+            if (showOrig) {
+                setElementText(el, el.dataset.rrOrig);
+            } else if (el.dataset.rrTrans) {
+                setElementText(el, el.dataset.rrTrans);
+            }
+        }
+
+        // If on a post detail page, also toggle comments
+        if (location.pathname.includes('/comments/')) {
+            const commentNodes = document.querySelectorAll('shreddit-comment [data-rr-orig], .commentarea [data-rr-orig]');
+            for (let i = 0; i < commentNodes.length; i++) {
+                const el = commentNodes[i];
+                if (showOrig) {
+                    setElementText(el, el.dataset.rrOrig);
+                } else if (el.dataset.rrTrans) {
+                    setElementText(el, el.dataset.rrTrans);
+                }
+            }
+        }
+
+        if (showOrig) {
+            btn.textContent = '🌐 Перевести';
+            btn.classList.add('rr-showing-orig');
+        } else {
+            btn.textContent = 'Оригинал';
+            btn.classList.remove('rr-showing-orig');
+        }
+    }
+
+    function injectPostButtons() {
+        // Modern Reddit: shreddit-post
+        const posts = document.querySelectorAll('shreddit-post');
+        for (let i = 0; i < posts.length; i++) {
+            const p = posts[i];
+            if (p.querySelector('.rr-post-btn')) continue;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'rr-post-btn';
+            btn.setAttribute('data-rr-skip', '1');
+            btn.textContent = p.dataset.rrShowOrig === '1' ? '🌐 Перевести' : 'Оригинал';
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                togglePostOriginal(p, btn);
+            });
+
+            const creditBar = p.querySelector('[slot="credit-bar"]');
+            if (creditBar) {
+                creditBar.style.display = 'flex';
+                creditBar.style.alignItems = 'center';
+                creditBar.appendChild(btn);
+            } else {
+                const titleEl = p.querySelector('[slot="title"]');
+                if (titleEl && titleEl.parentNode) {
+                    titleEl.parentNode.insertBefore(btn, titleEl);
+                }
+            }
+        }
+
+        // Old Reddit: .thing.link
+        const oldPosts = document.querySelectorAll('.thing.link');
+        for (let i = 0; i < oldPosts.length; i++) {
+            const p = oldPosts[i];
+            if (p.querySelector('.rr-post-btn')) continue;
+            const btnList = p.querySelector('.flat-list.buttons');
+            if (!btnList) continue;
+            const li = document.createElement('li');
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'rr-post-btn';
+            btn.setAttribute('data-rr-skip', '1');
+            btn.textContent = 'Оригинал';
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                togglePostOriginal(p, btn);
+            });
+            li.appendChild(btn);
+            btnList.appendChild(li);
+        }
+    }
+
+    function injectSettingsAndMenu() {
+        // 1. Inject into Reddit's drawer / user menu near "Settings" link
+        const settingsLinks = document.querySelectorAll('a[href*="/settings"], a[href*="/prefs"]');
+        for (let i = 0; i < settingsLinks.length; i++) {
+            const link = settingsLinks[i];
+            const parent = link.parentElement;
+            if (!parent || parent.dataset.rrMenuDone === '1') continue;
+            // Skip footer links at bottom of page
+            if (link.closest('footer')) continue;
+            parent.dataset.rrMenuDone = '1';
+
+            const cachedCount = (window.RedditBridge && window.RedditBridge.getCachedCount)
+                ? window.RedditBridge.getCachedCount() : 0;
+
+            const itemSettings = document.createElement('div');
+            itemSettings.className = 'rr-menu-item';
+            itemSettings.setAttribute('data-rr-skip', '1');
+            itemSettings.textContent = '⚙ Настройки Reddit RU';
+            itemSettings.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (window.RedditBridge && window.RedditBridge.openSettings) {
+                    window.RedditBridge.openSettings();
+                }
+            });
+
+            const itemCache = document.createElement('div');
+            itemCache.className = 'rr-menu-item';
+            itemCache.setAttribute('data-rr-skip', '1');
+            itemCache.textContent = '📦 Оффлайн-кэш (' + cachedCount + ')';
+            itemCache.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (window.RedditBridge && window.RedditBridge.openOfflineCache) {
+                    window.RedditBridge.openOfflineCache();
+                }
+            });
+
+            link.insertAdjacentElement('afterend', itemCache);
+            link.insertAdjacentElement('afterend', itemSettings);
+        }
+
+        // 2. Inject full card on /settings or /prefs page
+        if ((location.pathname.startsWith('/settings') || location.pathname.startsWith('/prefs')) &&
+            !document.getElementById('rr-settings-card')) {
+            const target = document.querySelector('main') || document.querySelector('.content') || document.body;
+            if (!target) return;
+
+            const cachedCount = (window.RedditBridge && window.RedditBridge.getCachedCount)
+                ? window.RedditBridge.getCachedCount() : 0;
+
+            const card = document.createElement('div');
+            card.id = 'rr-settings-card';
+            card.className = 'rr-settings-card';
+            card.setAttribute('data-rr-skip', '1');
+
+            const title = document.createElement('div');
+            title.className = 'rr-settings-title';
+            title.textContent = 'Reddit Russian — настройки клиента';
+
+            const sub = document.createElement('div');
+            sub.className = 'rr-settings-sub';
+            sub.textContent = 'Переводчик, исключения (слова без перевода), блокировка рекламы и оффлайн-кэш';
+
+            const actions = document.createElement('div');
+            actions.className = 'rr-settings-actions';
+
+            const btnCfg = document.createElement('button');
+            btnCfg.type = 'button';
+            btnCfg.className = 'rr-settings-btn rr-settings-btn-primary';
+            btnCfg.textContent = 'Настройки клиента';
+            btnCfg.addEventListener('click', function () {
+                window.RedditBridge && window.RedditBridge.openSettings && window.RedditBridge.openSettings();
+            });
+
+            const btnCache = document.createElement('button');
+            btnCache.type = 'button';
+            btnCache.className = 'rr-settings-btn';
+            btnCache.textContent = 'Оффлайн-кэш (' + cachedCount + ')';
+            btnCache.addEventListener('click', function () {
+                window.RedditBridge && window.RedditBridge.openOfflineCache && window.RedditBridge.openOfflineCache();
+            });
+
+            const btnToggle = document.createElement('button');
+            btnToggle.type = 'button';
+            btnToggle.className = 'rr-settings-btn';
+            btnToggle.textContent = CFG.enabled ? 'Перевод: ВКЛ' : 'Перевод: ВЫКЛ';
+            btnToggle.addEventListener('click', function () {
+                if (window.RedditBridge && window.RedditBridge.toggleGlobalTranslate) {
+                    const next = window.RedditBridge.toggleGlobalTranslate();
+                    CFG.enabled = !!next;
+                    btnToggle.textContent = CFG.enabled ? 'Перевод: ВКЛ' : 'Перевод: ВЫКЛ';
+                    window.__rrSetTranslated(CFG.enabled);
+                }
+            });
+
+            actions.appendChild(btnCfg);
+            actions.appendChild(btnCache);
+            actions.appendChild(btnToggle);
+            card.appendChild(title);
+            card.appendChild(sub);
+            card.appendChild(actions);
+
+            // Place right below the settings header / at bottom of general settings
+            target.appendChild(card);
         }
     }
 
@@ -342,6 +622,8 @@
     let mutTimer = null;
     const observer = new MutationObserver(function () {
         removePromotedNodes();
+        injectPostButtons();
+        injectSettingsAndMenu();
         if (mutTimer) clearTimeout(mutTimer);
         mutTimer = setTimeout(function () {
             if (CFG.enabled && CFG.mode !== 'manual') {
@@ -358,5 +640,7 @@
 
     // Initial pass
     removePromotedNodes();
+    injectPostButtons();
+    injectSettingsAndMenu();
     scanAndQueue();
 })();

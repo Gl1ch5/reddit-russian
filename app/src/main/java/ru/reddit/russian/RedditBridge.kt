@@ -1,5 +1,7 @@
 package ru.reddit.russian
 
+import android.content.Context
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
@@ -9,6 +11,7 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 
 class RedditBridge(
+    private val context: Context,
     private val webView: WebView,
     private val prefs: Prefs,
     private val db: CacheDb,
@@ -84,6 +87,32 @@ class RedditBridge(
             } catch (_: Exception) {
             }
         }
+    }
+
+    @JavascriptInterface
+    fun openSettings() {
+        mainHandler.post {
+            context.startActivity(Intent(context, SettingsActivity::class.java))
+        }
+    }
+
+    @JavascriptInterface
+    fun openOfflineCache() {
+        mainHandler.post {
+            context.startActivity(Intent(context, OfflineActivity::class.java))
+        }
+    }
+
+    @JavascriptInterface
+    fun toggleGlobalTranslate(): Boolean {
+        val next = !prefs.translateEnabled
+        prefs.translateEnabled = next
+        return next
+    }
+
+    @JavascriptInterface
+    fun getCachedCount(): Int {
+        return db.getPostCount()
     }
 
     fun shutdown() {

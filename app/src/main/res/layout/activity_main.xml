@@ -5,82 +5,6 @@
     android:orientation="vertical"
     android:background="@color/bg_primary">
 
-    <!-- Top compact toolbar -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:background="@color/bg_surface"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="10dp"
-        android:paddingEnd="8dp">
-
-        <TextView
-            android:id="@+id/btnHome"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:gravity="center"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:text="Reddit RU"
-            android:textColor="@color/reddit_orange"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/btnSubreddit"
-            android:layout_width="0dp"
-            android:layout_height="32dp"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_input"
-            android:ellipsize="end"
-            android:gravity="center_vertical"
-            android:maxLines="1"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:text="r/popular"
-            android:textColor="@color/text_secondary"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/btnTranslateToggle"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:background="@drawable/bg_pill_active"
-            android:gravity="center"
-            android:paddingStart="11dp"
-            android:paddingEnd="11dp"
-            android:text="RU"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/btnOffline"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/bg_pill_inactive"
-            android:gravity="center"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:text="Кэш (0)"
-            android:textColor="@color/text_primary"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/btnSettings"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginStart="4dp"
-            android:gravity="center"
-            android:text="⚙"
-            android:textColor="@color/text_primary"
-            android:textSize="18sp" />
-    </LinearLayout>
-
     <!-- Thin progress bar -->
     <ProgressBar
         android:id="@+id/progressBar"
@@ -91,7 +15,7 @@
         android:progressTint="@color/reddit_orange"
         android:visibility="gone" />
 
-    <!-- Offline / Status banner -->
+    <!-- Offline banner (shown only when offline) -->
     <LinearLayout
         android:id="@+id/offlineBanner"
         android:layout_width="match_parent"
@@ -119,7 +43,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:padding="4dp"
-            android:text="Открыть оффлайн-список →"
+            android:text="Оффлайн-список →"
             android:textColor="@color/reddit_orange"
             android:textSize="12sp"
             android:textStyle="bold" />

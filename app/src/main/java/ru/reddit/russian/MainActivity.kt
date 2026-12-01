@@ -43,9 +43,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var offlineBanner: LinearLayout
     private lateinit var txtBanner: TextView
-    private lateinit var btnSubreddit: TextView
-    private lateinit var btnTranslateToggle: TextView
-    private lateinit var btnOffline: TextView
 
     private var jsScript: String = ""
     private var authDialog: Dialog? = null
@@ -101,23 +98,19 @@ class MainActivity : AppCompatActivity() {
         progressBar = findViewById(R.id.progressBar)
         offlineBanner = findViewById(R.id.offlineBanner)
         txtBanner = findViewById(R.id.txtBanner)
-        btnSubreddit = findViewById(R.id.btnSubreddit)
-        btnTranslateToggle = findViewById(R.id.btnTranslateToggle)
-        btnOffline = findViewById(R.id.btnOffline)
 
         bridge = RedditBridge(
+            context = this,
             webView = webView,
             prefs = prefs,
             db = db,
             translator = translator,
-            onStatusChange = { /* optional subtle status */ },
-            onCacheUpdated = { updateOfflineBadge() }
+            onStatusChange = { },
+            onCacheUpdated = { }
         )
 
         setupWebView()
-        setupTopBar()
-        updateTranslateButtonUi()
-        updateOfflineBadge()
+        setupControls()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -161,8 +154,6 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
-        updateTranslateButtonUi()
-        updateOfflineBadge()
         pushConfigToJs()
     }
 
@@ -173,34 +164,9 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun setupTopBar() {
-        findViewById<TextView>(R.id.btnHome).setOnClickListener {
-            loadUrlWithCacheMode(prefs.getHomeUrl())
-        }
-
-        btnSubreddit.setOnClickListener { showSubredditDialog() }
-
-        btnTranslateToggle.setOnClickListener {
-            if (prefs.translateMode == "manual" && prefs.translateEnabled) {
-                webView.evaluateJavascript("window.__rrTranslateNow && window.__rrTranslateNow();", null)
-                return@setOnClickListener
-            }
-            prefs.translateEnabled = !prefs.translateEnabled
-            updateTranslateButtonUi()
-            val en = prefs.translateEnabled
-            webView.evaluateJavascript("window.__rrSetTranslated && window.__rrSetTranslated($en);", null)
-        }
-
-        btnOffline.setOnClickListener {
-            startActivity(Intent(this, OfflineActivity::class.java))
-        }
-
+    private fun setupControls() {
         findViewById<TextView>(R.id.btnOpenOfflineFromBanner).setOnClickListener {
             startActivity(Intent(this, OfflineActivity::class.java))
-        }
-
-        findViewById<TextView>(R.id.btnSettings).setOnClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
         }
 
         swipeRefresh.setColorSchemeResources(R.color.reddit_orange)
@@ -337,7 +303,6 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
-                updateSubredditLabel(url)
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -347,7 +312,6 @@ class MainActivity : AppCompatActivity() {
                 if (!url.isNullOrBlank() && url.startsWith("http")) {
                     prefs.lastUrl = url
                 }
-                updateSubredditLabel(url)
                 val lower = url?.lowercase() ?: ""
                 if (!lower.contains("accounts.google.com") && !lower.contains("/login") && !lower.contains("/register")) {
                     injectTranslator()
@@ -409,71 +373,5 @@ class MainActivity : AppCompatActivity() {
         val net = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(net) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-    }
-
-    private fun updateSubredditLabel(url: String?) {
-        if (url.isNullOrBlank()) return
-        val uri = Uri.parse(url)
-        val segs = uri.pathSegments
-        val label = if (segs.size >= 2 && segs[0] == "r") "r/${segs[1]}" else "r/popular"
-        btnSubreddit.text = label
-    }
-
-    private fun updateTranslateButtonUi() {
-        if (prefs.translateEnabled) {
-            btnTranslateToggle.setBackgroundResource(R.drawable.bg_pill_active)
-            btnTranslateToggle.setTextColor(0xFFFFFFFF.toInt())
-            btnTranslateToggle.text = if (prefs.translateMode == "manual") "Перевести" else prefs.targetLang.uppercase()
-        } else {
-            btnTranslateToggle.setBackgroundResource(R.drawable.bg_pill_inactive)
-            btnTranslateToggle.setTextColor(getColor(R.color.text_primary))
-            btnTranslateToggle.text = "ORIG"
-        }
-    }
-
-    private fun updateOfflineBadge() {
-        val count = db.getPostCount()
-        btnOffline.text = "Кэш ($count)"
-    }
-
-    private fun showSubredditDialog() {
-        val presets = arrayOf(
-            "r/popular",
-            "r/all",
-            "r/AskReddit",
-            "r/Pikabu",
-            "r/technology",
-            "r/gaming",
-            "r/programming",
-            "r/worldnews",
-            "Ввести другой сабреддит..."
-        )
-        AlertDialog.Builder(this)
-            .setTitle("Перейти в сабреддит")
-            .setItems(presets) { _, which ->
-                if (which == presets.lastIndex) {
-                    val input = EditText(this).apply {
-                        hint = "Например: linux или r/steam"
-                        setPadding(40, 28, 40, 28)
-                    }
-                    AlertDialog.Builder(this)
-                        .setTitle("Название сабреддита")
-                        .setView(input)
-                        .setPositiveButton("Открыть") { _, _ ->
-                            val raw = input.text.toString().trim().removePrefix("/").removePrefix("r/")
-                            if (raw.isNotEmpty()) {
-                                val base = if (prefs.redditSiteMode == "old") "https://old.reddit.com" else "https://www.reddit.com"
-                                loadUrlWithCacheMode("$base/r/$raw/")
-                            }
-                        }
-                        .setNegativeButton("Отмена", null)
-                        .show()
-                } else {
-                    val sub = presets[which]
-                    val base = if (prefs.redditSiteMode == "old") "https://old.reddit.com" else "https://www.reddit.com"
-                    loadUrlWithCacheMode("$base/$sub/")
-                }
-            }
-            .show()
     }
 }
