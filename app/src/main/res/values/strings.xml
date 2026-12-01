@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Reddit Russian</string>
+    <string name="settings_title">Настройки</string>
+    <string name="offline_title">Оффлайн-кэш</string>
+    <string name="offline_post_title">Сохранённый пост</string>
+</resources>

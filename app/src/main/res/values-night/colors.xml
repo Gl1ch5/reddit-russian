@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="reddit_orange">#FF4500</color>
+    <color name="reddit_orange_dark">#D93900</color>
+    <color name="bg_primary">#0B1416</color>
+    <color name="bg_surface">#1A1A1B</color>
+    <color name="bg_card">#16181A</color>
+    <color name="text_primary">#D7DADC</color>
+    <color name="text_secondary">#818384</color>
+    <color name="divider">#272729</color>
+    <color name="pill_active_bg">#FF4500</color>
+    <color name="pill_inactive_bg">#272729</color>
+</resources>
