@@ -66,11 +66,14 @@ class MainActivity : AppCompatActivity() {
 
     private val blockedHosts = setOf(
         "alb.reddit.com",
+        "ad-delivery.reddit.com",
         "events.redditmedia.com",
         "pixel.redditmedia.com",
         "ads.reddit.com",
         "doubleclick.net",
         "googlesyndication.com",
+        "pagead2.googlesyndication.com",
+        "adservice.google.com",
         "googletagmanager.com",
         "google-analytics.com",
         "branch.io",
@@ -127,11 +130,19 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        val targetUrl = intent?.dataString?.takeIf { it.startsWith("http") }
-            ?: prefs.lastUrl.takeIf { it.startsWith("http") }
-            ?: prefs.getHomeUrl()
+        val restored = savedInstanceState != null && webView.restoreState(savedInstanceState) != null
+        if (!restored) {
+            val targetUrl = intent?.dataString?.takeIf { it.startsWith("http") }
+                ?: prefs.lastUrl.takeIf { it.startsWith("http") }
+                ?: prefs.getHomeUrl()
 
-        loadUrlWithCacheMode(targetUrl)
+            loadUrlWithCacheMode(targetUrl)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        webView.saveState(outState)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -142,8 +153,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onPause() {
+        webView.onPause()
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        webView.onResume()
         updateTranslateButtonUi()
         updateOfflineBadge()
         pushConfigToJs()
@@ -198,6 +215,7 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
+        webView.setBackgroundColor(getColor(R.color.bg_primary))
         val cm = CookieManager.getInstance()
         cm.setAcceptCookie(true)
         cm.setAcceptThirdPartyCookies(webView, true)
@@ -368,6 +386,7 @@ class MainActivity : AppCompatActivity() {
             put("autoCache", prefs.autoCachePosts)
             put("skipSubreddits", prefs.skipSubreddits)
             put("skipUsernames", prefs.skipUsernames)
+            put("blockAds", prefs.blockTrackers)
         }
         val quoted = JSONObject.quote(cfg.toString())
         webView.evaluateJavascript("window.__rrUpdateConfig && window.__rrUpdateConfig($quoted);", null)

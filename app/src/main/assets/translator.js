@@ -7,8 +7,52 @@
         mode: 'all', // 'all', 'titles', 'manual'
         autoCache: true,
         skipSubreddits: true,
-        skipUsernames: true
+        skipUsernames: true,
+        blockAds: true
     };
+
+    function ensureAdBlockStyle() {
+        if (!CFG.blockAds) return;
+        if (document.getElementById('rr-adblock-style')) return;
+        const style = document.createElement('style');
+        style.id = 'rr-adblock-style';
+        style.textContent = `
+            shreddit-ad-post,
+            shreddit-comments-page-ad,
+            shreddit-async-loader[bundlename="ad_post"],
+            shreddit-dynamic-ad-link,
+            [data-testid="ad-post"],
+            [data-promoted="true"],
+            shreddit-post[promoted],
+            .promotedlink,
+            .promoted,
+            aside[aria-label*="Promoted"],
+            [slot="ad"] {
+                display: none !important;
+                height: 0 !important;
+                overflow: hidden !important;
+            }
+        `;
+        (document.head || document.documentElement).appendChild(style);
+    }
+
+    function removePromotedNodes() {
+        if (!CFG.blockAds) return;
+        ensureAdBlockStyle();
+        const adSelectors = [
+            'shreddit-ad-post',
+            'shreddit-comments-page-ad',
+            'shreddit-async-loader[bundlename="ad_post"]',
+            '[data-testid="ad-post"]',
+            '[data-promoted="true"]',
+            'shreddit-post[promoted]',
+            '.promotedlink'
+        ];
+        const nodes = document.querySelectorAll(adSelectors.join(','));
+        for (let i = 0; i < nodes.length; i++) {
+            nodes[i].remove();
+        }
+    }
 
     let reqCounter = 0;
     const pendingCallbacks = {};
@@ -20,6 +64,7 @@
         try {
             const c = JSON.parse(jsonStr);
             Object.assign(CFG, c);
+            removePromotedNodes();
             applyToggleState();
             if (CFG.enabled && CFG.mode !== 'manual') {
                 scanAndQueue();
@@ -296,6 +341,7 @@
     // Observe dynamic content (infinite scroll, expanded comments)
     let mutTimer = null;
     const observer = new MutationObserver(function () {
+        removePromotedNodes();
         if (mutTimer) clearTimeout(mutTimer);
         mutTimer = setTimeout(function () {
             if (CFG.enabled && CFG.mode !== 'manual') {
@@ -311,5 +357,6 @@
     }
 
     // Initial pass
+    removePromotedNodes();
     scanAndQueue();
 })();
